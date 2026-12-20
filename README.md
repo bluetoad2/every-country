@@ -22,7 +22,7 @@ On a phone, open the link and choose **Add to Home screen** in the browser menu 
 
 ## For developers
 
-No build step. `node tools/check-highlights.mjs` checks that every Wikipedia title exists.
+No build step. After changing a `.js` or `.css` file, raise every `?v=` number in `index.html`, so browsers fetch the new files instead of their saved copies. `node tools/check-highlights.mjs` checks that every Wikipedia title exists.
 `node tools/build-data.mjs <folder>` rebuilds `data/places.js` and `data/shapes.js` from three files in that folder:
 `ne_50m_admin_0_countries.geojson` and `ne_50m_admin_1_states_provinces.geojson` (github.com/nvkelso/natural-earth-vector),
 and `countries.json` (github.com/mledoze/countries).

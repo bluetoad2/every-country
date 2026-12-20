@@ -93,7 +93,10 @@ function startMap() {
     map.getCanvas().style.cursor = quiz && !quiz.answered && quiz.q.kind === 'find' ? 'crosshair' : f && f.id ? 'pointer' : '';
     tip.hidden = !f || (quiz && !quiz.answered) || matchMedia('(hover: none)').matches;
     if (!tip.hidden) {
-      tip.textContent = nameOf(f);
+      if (tip.dataset.for !== nameOf(f)) {
+        tip.dataset.for = nameOf(f);
+        tip.replaceChildren(...(f.id ? [el('img', { src: flag(byId[f.id], 'w80'), alt: '' })] : []), nameOf(f));
+      }
       tip.style.left = Math.min(e.originalEvent.clientX + 14, innerWidth - 200) + 'px';
       tip.style.top = e.originalEvent.clientY + 14 + 'px';
     }
