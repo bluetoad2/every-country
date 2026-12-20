@@ -295,7 +295,7 @@ function onClick(e) {
   const back = map.project(e.lngLat);
   if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > 3) return;
   const f = hit(e.point);
-  if (quiz && quiz.all) tryPlace(f);
+  if (quiz && quiz.all) tryPlace(f, e.lngLat.wrap().toArray());
   else if (quiz) { if (!quiz.answered && quiz.q.kind === 'find') guess(f, e.lngLat.wrap().toArray()); }
   else if (f && (f.id || f.land)) { setTab('explore'); openPlace(byId[f.id] || landById[f.land], false); }
 }
@@ -445,7 +445,7 @@ function showQuizHome() {
     !all && el('fieldset', { className: 'kinds' }, el('legend', { textContent: 'Kinds of question' }), ...kindsFor(region).map(k =>
       el('label', {}, el('input', { type: 'checkbox', checked: kinds[k], onchange: e => { kinds[k] = e.target.checked; check(); } }), KINDS[k]))),
     start,
-    el('p', { className: 'count', style: 'margin-top:12px', textContent: all ? `The map starts blank. Click each place as it is asked, with as many tries as you need. Found first time turns green, found later turns yellow. First-try finds count towards mastering a place.` : `Every question is worth up to ${FULL} points. On the map you get ${TRIES} tries, with a hint after each miss. Get a place right first time, ${MASTER} times in a row, to master it and turn it green.` }),
+    el('p', { className: 'count', style: 'margin-top:12px', textContent: all ? `The map starts blank. Click each place as it is asked, with as many tries as you need. After a wrong click, an arrow shows which way to go and how far. Found first time turns green, found later turns yellow. First-try finds count towards mastering a place.` : `Every question is worth up to ${FULL} points. On the map you get ${TRIES} tries, with a hint after each miss. Get a place right first time, ${MASTER} times in a row, to master it and turn it green.` }),
     !all && best.streak > 1 && el('p', { className: 'count', textContent: `Longest streak: ${best.streak} in a row` }),
     Object.keys(progress).length > 0 && el('button', { className: 'reset', textContent: 'Erase my progress', onclick: () => {
       if (confirm('Erase all your quiz progress, best scores and streak? This cannot be undone.')) { progress = {}; best = {}; streak = 0; FX.store.set(KEY, '{}'); saveBest(); paintMastered(); showQuizHome(); }
@@ -492,6 +492,11 @@ function heatOf(km) {
 }
 const HEAT = ['Very close', 'Warm', 'Cold', 'Wrong side of the world'];
 const kmText = km => (km < 10 ? 'under 10' : km < 100 ? Math.round(km) : (Math.round(km / 10) * 10).toLocaleString('en')) + ' km';
+// A label on the clicked spot: an arrow towards the answer and how far it is
+function dropPin(at, heat, deg, km) {
+  const pin = el('div', { className: `pin heat${heat}` }, el('i', { style: `transform:rotate(${deg}deg)` }), kmText(km));
+  pins.push(new maplibregl.Marker({ element: pin, anchor: 'bottom', offset: [0, -6] }).setLngLat(at).addTo(map));
+}
 function guess(f, at) {
   const q = quiz.q, p = q.p;
   if (f && f.id === p.id) return settle(true, p.id);
@@ -502,8 +507,7 @@ function guess(f, at) {
   const t = { id: f && f.id, at, to: near.at, km: near.km, way: GEO.compass(deg), heat, name: f ? nameOf(f) : INNER[region]?.outside || 'open sea' };
   q.tries.push(t);
   if (t.id) highlight(t.id, 'wrong');
-  const pin = el('div', { className: `pin heat${heat}` }, el('i', { style: `transform:rotate(${deg}deg)` }), kmText(t.km));
-  pins.push(new maplibregl.Marker({ element: pin, anchor: 'bottom', offset: [0, -6] }).setLngLat(at).addTo(map));
+  dropPin(at, heat, deg, t.km);
   if (q.tries.length === TRIES) return settle(false, t.id);
   FX.play('miss', heat);
   const left = TRIES - q.tries.length;
@@ -582,7 +586,7 @@ function askPlace(said) {
   view.scrollTop = 0;
 }
 const say = (kind, title, text) => el('div', { className: `result ${kind}` }, el('b', { textContent: title }), text);
-function tryPlace(f) {
+function tryPlace(f, at) {
   const q = quiz.q, p = q.p;
   if (f && f.id === p.id) return foundPlace();
   const tell = (...a) => $('#after').replaceChildren(say(...a));
@@ -593,9 +597,12 @@ function tryPlace(f) {
   if (!f || !f.id || byId[f.id].extra) return tell('', 'Not a place to find', f ? `That is ${nameOf(f)}.` : 'You clicked outside the places in this game.');
   if (quiz.done[f.id]) return tell('', 'Already found', `That is ${nameOf(f)}. Look for ${p.name}.`);
   quiz.wrongs[p.id] = (quiz.wrongs[p.id] || 0) + 1;
-  highlight(f.id, 'wrong'); FX.play('miss', 2);
+  const near = GEO.nearest(at, shapesOf(p), p.dot && p.at), deg = GEO.bearing(at, near.at), heat = heatOf(near.km);
+  highlight(f.id, 'wrong'); dropPin(at, heat, deg, near.km); FX.play('miss', heat);
   $('#misses').textContent = `${misses()} wrong`;
-  tell('no', 'Wrong', `That is ${nameOf(f)}. Try again.`);
+  tell('no', 'Wrong', `That is ${nameOf(f)}. ${p.name} is ${kmText(near.km)} away, to the ${GEO.compass(deg)}.`);
+  // Still lost after three wrong clicks: also name the part of the world, or the island group
+  if (quiz.wrongs[p.id] >= 3 && p.sub && p.sub !== region) $('#after').append(el('p', { className: 'hint', textContent: `Hint: it is in ${p.sub.replace(/^.* Islands$|^Caribbean$/, 'the $&')}.` }));
 }
 function showPlace() {
   const p = quiz.q.p;
