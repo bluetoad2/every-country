@@ -1,6 +1,6 @@
 # Every Country
 
-A website for learning every country, US state and Indonesian province: where it is, its flag, its capital, photos and what it is known for, plus a quiz that tells you how close each guess was.
+A website for learning every country, US state and Indonesian province: where it is, its flag, its capital, photos and what it is known for, plus two games: 10 quick questions that tell you how close each guess was, and a blank map where you find every place one by one.
 
 ## Put it online with GitHub Pages (free)
 
@@ -18,6 +18,7 @@ On a phone, open the link and choose **Add to Home screen** in the browser menu 
 ## Change the content yourself
 
 - `data/highlights.js`: the three things shown for each place. Each one is the title of an English Wikipedia article.
+- `data/lands.js`: overseas territories and far-off islands, such as French Guiana and Greenland.
 - `data/photos.js`: replacement photos, for articles whose main picture is a logo or a map.
 
 ## For developers
