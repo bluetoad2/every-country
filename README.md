@@ -1,6 +1,6 @@
 # Every Country
 
-A website for learning every country and US state: where it is, its flag, its capital, photos and what it is known for, plus a quiz that tells you how close each guess was.
+A website for learning every country, US state and Indonesian province: where it is, its flag, its capital, photos and what it is known for, plus a quiz that tells you how close each guess was.
 
 ## Put it online with GitHub Pages (free)
 
@@ -27,6 +27,10 @@ No build step. After changing a `.js` or `.css` file, raise every `?v=` number i
 `ne_50m_admin_0_countries.geojson` and `ne_50m_admin_1_states_provinces.geojson` (github.com/nvkelso/natural-earth-vector),
 and `countries.json` (github.com/mledoze/countries).
 
+`node tools/build-provinces.mjs <folder>` rebuilds `data/provinces.js` from two files in that folder:
+- `provinces.geojson`: the 2020 regency borders (geoBoundaries IDN ADM2), merged into today's 38 provinces and simplified with mapshaper. Which regency belongs to which province came from denyherianto/indonesia-geojson-topojson-maps-with-38-provinces.
+- `facts.json`: land area and mid-2025 population from the table in Wikipedia's "Provinces of Indonesia", with the address of each emblem. Small copies of the emblems (120 px wide) are in `data/emblems`.
+
 ## Sources
 
-Borders: Natural Earth. Country facts: mledoze/countries (ODbL). Flags: flagcdn.com. Text: Wikipedia (CC BY-SA). Photos: Wikimedia Commons, credited under each photo. Map: MapLibre GL JS.
+Borders: Natural Earth. Indonesian provinces: Badan Pusat Statistik (BPS) via geoBoundaries (CC BY 3.0 IGO), merged and simplified; grouping from denyherianto's 38-province map (CC BY 4.0). Emblems: Wikimedia Commons. Country facts: mledoze/countries (ODbL). Flags: flagcdn.com. Text: Wikipedia (CC BY-SA). Photos: Wikimedia Commons, credited under each photo. Map: MapLibre GL JS.
