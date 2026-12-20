@@ -13,7 +13,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter(k => k != null && k !== false));
   return n;
 };
-const flag = (p, size = 'w320') => p.id === 'US-DC' ? 'https://commons.wikimedia.org/wiki/Special:FilePath/Flag_of_Washington%2C_D.C..svg?width=320' : `https://flagcdn.com/${size}/${p.id.toLowerCase()}.png`;
+const flag = (p, size = 'w320') => p.id === 'US-DC' ? 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Flag_of_Washington%2C_D.C.svg/330px-Flag_of_Washington%2C_D.C.svg.png' : `https://flagcdn.com/${size}/${p.id.toLowerCase()}.png`;
 const inRegion = r => PLACES.filter(p => r === 'World' ? p.region !== 'US states' : p.region === r);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -30,13 +30,14 @@ function record(p, result) {
 const saveBest = () => FX.store.set(BEST, JSON.stringify(best));
 
 // ---------- state ----------
-let region = 'World', current = null, quiz = null, query = '', globe = true, labels = true, streak = 0;
+let region = 'World', current = null, quiz = null, query = '', globe = true, streak = 0;
+let labels = FX.store.get('every-country-names') !== 'off', flags = FX.store.get('every-country-flags') !== 'off';
 const kinds = { find: true, flag: true, capital: true };
 
 // ---------- map ----------
 let map = null, ready = false;
 const fc = features => ({ type: 'FeatureCollection', features });
-const point = p => ({ type: 'Feature', properties: { id: p.id, name: p.name, region: p.region, state: p.region === 'US states', rank: -(p.area || 0) }, geometry: { type: 'Point', coordinates: p.at } });
+const point = p => ({ type: 'Feature', properties: { id: p.id, name: p.name, region: p.region, state: p.region === 'US states', rank: -(p.area || 0), dot: !!p.dot }, geometry: { type: 'Point', coordinates: p.at } });
 const when = (k, yes, no) => ['case', ['boolean', ['feature-state', k], false], yes, no];
 const tint = ['match', ['get', 'region'], ...REGIONS.slice(1, -1).flatMap(r => [r, COLORS[r]]), COLORS['US states']];
 const paint = base => when('right', '#0c9a56', when('wrong', '#c4163f', when('picked', '#ffffff', when('mastered', '#14b870', base))));
@@ -69,7 +70,7 @@ function startMap() {
           { id: 'path-glow', type: 'line', source: 'path', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#0b1445', 'line-width': 6, 'line-opacity': 0.4 } },
           { id: 'path', type: 'line', source: 'path', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-dasharray': [0.1, 2.2] } },
           { id: 'dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, when('picked', 8, when('right', 8, 4)), 5, when('picked', 12, when('right', 12, 8))], 'circle-color': paint(tint), 'circle-stroke-color': '#16266e', 'circle-stroke-width': 1.5 } },
-          { id: 'names', type: 'symbol', source: 'names', layout: { 'text-field': ['get', 'name'], 'text-font': ['Bricolage Grotesque', 'sans-serif'], 'text-size': ['interpolate', ['linear'], ['zoom'], 1, 11, 5, 15], 'text-max-width': 7, 'symbol-sort-key': ['get', 'rank'], 'text-variable-anchor': ['center', 'top', 'bottom'], 'text-radial-offset': 0.6 }, paint: { 'text-color': '#0b1445', 'text-halo-color': '#ffffffdd', 'text-halo-width': 1.4 } },
+          { id: 'names', type: 'symbol', source: 'names', layout: { 'text-field': ['get', 'name'], 'text-font': ['Bricolage Grotesque', 'sans-serif'], 'text-size': ['interpolate', ['linear'], ['zoom'], 1, 11, 5, 15], 'text-max-width': 7, 'symbol-sort-key': ['get', 'rank'], 'text-variable-anchor': ['center', 'top', 'bottom'], 'text-radial-offset': 0.6, 'icon-anchor': 'bottom', 'text-optional': true, 'icon-offset': ['case', ['get', 'dot'], ['literal', [0, -9]], ['literal', [0, 0]]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.62, 3, 0.85, 6, 1.2] }, paint: { 'text-color': '#0b1445', 'text-halo-color': '#ffffffdd', 'text-halo-width': 1.4 } },
         ],
       },
     });
@@ -186,7 +187,7 @@ function flyPlace(p) {
 const HOME = { World: [15, 15, 1.7], Africa: [18, 3, 2.6], Asia: [88, 32, 2.4], Europe: [16, 54, 3.2], 'North America': [-92, 38, 2.2], 'South America': [-60, -22, 2.6], Oceania: [165, -18, 2.6], 'US states': [-98, 39, 3.3] };
 const flyRegion = () => { const [x, y, z] = HOME[region]; fly([x, y], mobile() ? z - 0.9 : z); };
 function syncMap() {
-  $('#btn-labels').hidden = !!quiz;
+  $('#btn-labels').hidden = $('#btn-flags').hidden = !!quiz;
   theme(region);
   if (!ready) return;
   const us = region === 'US states', show = v => v ? 'visible' : 'none', off = '#63aaf7';
@@ -196,7 +197,37 @@ function syncMap() {
   map.setPaintProperty('world', 'fill-color', us ? off : ['case', ['==', ['get', 'id'], ''], '#b5d4fa', paint(base)]);
   map.setFilter('dots', us ? ['get', 'state'] : region === 'World' ? ['!', ['get', 'state']] : ['==', ['get', 'region'], region]);
   map.setFilter('names', us ? ['get', 'state'] : region === 'World' ? ['!', ['get', 'state']] : ['==', ['get', 'region'], region]);
-  map.setLayoutProperty('names', 'visibility', show(labels && !quiz));
+  map.setLayoutProperty('names', 'visibility', show((labels || flags) && !quiz));
+  if (flags) loadFlags(us);
+  // With flags on, the flag sits above the spot and the name right below it
+  map.setLayoutProperty('names', 'icon-image', flags ? ['concat', 'flag-', ['get', 'id']] : undefined);
+  map.setLayoutProperty('names', 'text-field', labels ? ['get', 'name'] : '');
+  map.setLayoutProperty('names', 'text-variable-anchor', flags ? undefined : ['center', 'top', 'bottom']);
+  map.setLayoutProperty('names', 'text-anchor', flags ? 'top' : 'center');
+  map.setLayoutProperty('names', 'text-offset', flags ? ['case', ['get', 'dot'], ['literal', [0, 0.6]], ['literal', [0, 0.05]]] : undefined);
+}
+
+// Flags for the map: small pictures, fetched once for the countries and once more if the US states are opened
+const flagsAsked = {};
+function loadFlags(us) {
+  if (flagsAsked[us]) return;
+  flagsAsked[us] = true;
+  const ratio = 2, edge = 2;
+  for (const p of inRegion(us ? 'US states' : 'World')) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const k = Math.min(64 / img.width, 44 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = w + edge * 2; c.height = h + edge * 2;
+      // A thin edge keeps white flags visible. Nepal and Ohio are not rectangles, so they go without
+      if (!['NP', 'US-OH'].includes(p.id)) { g.fillStyle = '#0b1445'; g.fillRect(0, 0, c.width, c.height); g.clearRect(edge, edge, w, h); }
+      g.drawImage(img, edge, edge, w, h);
+      map.addImage('flag-' + p.id, g.getImageData(0, 0, c.width, c.height), { pixelRatio: ratio });
+    };
+    img.onerror = () => console.warn('No flag picture for', p.name);
+    img.src = flag(p, 'w80');
+  }
 }
 function onClick(e) {
   if (!ready) return;
@@ -441,8 +472,11 @@ function setTab(name) {
 $('#tab-explore').onclick = () => { setTab('explore'); showExplore(); };
 $('#tab-quiz').onclick = () => { setTab('quiz'); showQuizHome(); };
 $('#btn-globe').onclick = e => { if (!ready) return; globe = !globe; map.setProjection({ type: globe ? 'globe' : 'mercator' }); e.target.textContent = globe ? 'Flat map' : 'Globe'; };
-$('#btn-labels').onclick = e => { labels = !labels; e.target.textContent = labels ? 'Hide names' : 'Show names'; syncMap(); };
-const soundLabel = () => { $('#btn-sound').textContent = FX.isSoundOn() ? 'Sound on' : 'Sound off'; $('#btn-sound').setAttribute('aria-pressed', FX.isSoundOn()); };
+const pressed = (id, on) => $(id).setAttribute('aria-pressed', on);
+$('#btn-labels').onclick = () => { labels = !labels; pressed('#btn-labels', labels); FX.store.set('every-country-names', labels ? 'on' : 'off'); syncMap(); };
+$('#btn-flags').onclick = () => { flags = !flags; pressed('#btn-flags', flags); FX.store.set('every-country-flags', flags ? 'on' : 'off'); syncMap(); };
+pressed('#btn-labels', labels); pressed('#btn-flags', flags);
+const soundLabel = () => pressed('#btn-sound', FX.isSoundOn());
 $('#btn-sound').onclick = () => { FX.toggleSound(); soundLabel(); };
 soundLabel();
 addEventListener('keydown', e => { if (quiz && !quiz.answered && /^[1-4]$/.test(e.key)) view.querySelectorAll('.choices button')[e.key - 1]?.click(); });
