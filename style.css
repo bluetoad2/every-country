@@ -47,6 +47,12 @@ input[type=search]:focus { background: #fff; border-color: var(--link); outline:
 .bar { height: 6px; border-radius: 3px; background: #0b144526; overflow: hidden; }
 .bar span { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
 
+.region:last-child:nth-child(even) { grid-column: 1 / -1; min-height: 78px; }
+.lucky { width: 100%; margin-top: 10px; padding: 11px 18px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; transition: background .2s, transform .12s; }
+.lucky:hover { background: #24308a; }
+.lucky:active { transform: scale(.98); }
+.again { margin-left: 6px; }
+
 .count { color: var(--soft); font-size: 14px; margin-bottom: 6px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list button { display: grid; grid-template-columns: 46px 1fr auto; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border-radius: 14px; font-weight: 600; }

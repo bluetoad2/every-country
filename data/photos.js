@@ -62,4 +62,6 @@ window.PHOTOS = {
 "Sandeq":"Sandeq boats in Majene, West Sulawesi, Indonesia.jpg",
 "Natuna Regency":"Mount Ranai in Natuna.jpg",
 "Clove":"Clove drying.jpg",
+"Victoria Harbour":"Hong Kong Skyline viewed from Victoria Peak.jpg",
+"Tibetan antelope":"Pantholops hodgsonii 367800821.jpg",
 };

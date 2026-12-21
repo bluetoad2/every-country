@@ -1,6 +1,6 @@
 # Every Country
 
-A website for learning every country, US state and Indonesian province: where it is, its flag, its capital, photos and what it is known for, plus two games: 10 quick questions that tell you how close each guess was, and a blank map where you find every place one by one.
+A website for learning every country, US state, Indonesian province and Chinese province: where it is, its flag, its capital, photos and what it is known for, plus two games: 10 quick questions that tell you how close each guess was, and a blank map where you find every place one by one.
 
 ## Put it online with GitHub Pages (free)
 
@@ -32,6 +32,8 @@ and `countries.json` (github.com/mledoze/countries).
 - `provinces.geojson`: the 2020 regency borders (geoBoundaries IDN ADM2), merged into today's 38 provinces and simplified with mapshaper. Which regency belongs to which province came from denyherianto/indonesia-geojson-topojson-maps-with-38-provinces.
 - `facts.json`: land area and mid-2025 population from the table in Wikipedia's "Provinces of Indonesia", with the address of each emblem. Small copies of the emblems (120 px wide) are in `data/emblems`.
 
+`node tools/build-china.mjs <folder>` rebuilds `data/china.js` from `ne_50m_admin_1_states_provinces.geojson` (see above) and `facts-cn.json`: capital, area, 2020 census population and one-character short name of the 22 provinces, from the table in Wikipedia's "Provinces of China". The other 11 are typed in the script itself. Hong Kong and Macau use the shapes in `data/shapes.js`.
+
 ## Sources
 
-Borders: Natural Earth. Indonesian provinces: Badan Pusat Statistik (BPS) via geoBoundaries (CC BY 3.0 IGO), merged and simplified; grouping from denyherianto's 38-province map (CC BY 4.0). Emblems: Wikimedia Commons. Country facts: mledoze/countries (ODbL). Flags: flagcdn.com. Text: Wikipedia (CC BY-SA). Photos: Wikimedia Commons, credited under each photo. Map: MapLibre GL JS.
+Borders: Natural Earth. Indonesian provinces: Badan Pusat Statistik (BPS) via geoBoundaries (CC BY 3.0 IGO), merged and simplified; grouping from denyherianto's 38-province map (CC BY 4.0). Chinese provinces: Natural Earth; facts from Wikipedia, with 2020 census figures. Emblems: Wikimedia Commons. Country facts: mledoze/countries (ODbL). Flags: flagcdn.com. Text: Wikipedia (CC BY-SA). Photos: Wikimedia Commons, credited under each photo. Map: MapLibre GL JS.
