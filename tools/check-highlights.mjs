@@ -1,6 +1,6 @@
 // Checks that every Wikipedia title in data/highlights.js exists and has a photo.
 import fs from 'node:fs';
-const w = { STATES: { features: [] } }; for (const f of ['highlights', 'places', 'provinces', 'china']) new Function('window', fs.readFileSync(`data/${f}.js`, 'utf8'))(w);
+const w = { STATES: { features: [] } }; for (const f of ['highlights', 'places', 'provinces', 'china', 'uk']) new Function('window', fs.readFileSync(`data/${f}.js`, 'utf8'))(w);
 for (const p of w.PLACES) if (!w.HIGHLIGHTS[p.id]) console.log('NO HIGHLIGHTS', p.id, p.name);
 const use = {}; for (const [id, s] of Object.entries(w.HIGHLIGHTS)) for (const t of s.split('|')) (use[t] ??= []).push(id);
 const titles = Object.keys(use); let bad = 0;

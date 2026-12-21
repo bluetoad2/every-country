@@ -1,17 +1,20 @@
 'use strict';
 const PLACES = window.PLACES, byId = Object.fromEntries(PLACES.map(p => [p.id, p]));
-const COLORS = { World: '#3d9bff', Africa: '#ffc928', Asia: '#ff8468', Europe: '#ab97ff', 'North America': '#a6dd3f', 'South America': '#ff86c0', Oceania: '#2fdccb', 'US states': '#ffa930', Indonesia: '#ff6b76', China: '#ffd84d' };
+const COLORS = { World: '#3d9bff', Africa: '#ffc928', Asia: '#ff8468', Europe: '#ab97ff', 'North America': '#a6dd3f', 'South America': '#ff86c0', Oceania: '#2fdccb', 'US states': '#ffa930', Indonesia: '#ff6b76', China: '#ffd84d', 'United Kingdom': '#efb4ff' };
 const REGIONS = Object.keys(COLORS);
 // Countries that are split into parts. Their regions are named apart from the continents
 const INNER = {
   'US states': { one: 'state', many: 'states', of: 'United States', button: 'See the 50 states', country: 'US', count: '50 states, plus Washington, D.C.', outside: 'outside the US' },
-  Indonesia: { one: 'province', many: 'provinces', of: 'Indonesia', button: 'See the 38 provinces', country: 'ID', count: '38 provinces', outside: 'a spot outside the provinces', picture: 'Emblem', part: 'Island group', heat: [120, 600, 2000] },
+  Indonesia: { one: 'province', many: 'provinces', of: 'Indonesia', button: 'See the 38 provinces', country: 'ID', count: '38 provinces', outside: 'a spot outside the provinces', picture: 'Emblem', fine: true, part: 'Island group', heat: [120, 600, 2000] },
   China: { one: 'province', many: 'provinces and regions', of: 'China', button: 'See its provinces and regions', country: 'CN', count: '22 provinces, 5 autonomous regions, 4 big cities, plus Hong Kong and Macau', outside: 'a spot outside China', picture: 'Short name', part: 'Where', heat: [120, 600, 2500] },
+  'United Kingdom': { one: 'part of the UK', many: 'counties and countries', of: 'United Kingdom', button: 'See its counties and football clubs', country: 'GB', count: "England's counties, plus Scotland, Wales and Northern Ireland", outside: 'a spot outside the UK', fine: true, part: 'Where', main: 'Biggest town or city', clubs: true, heat: [40, 150, 400] },
 };
 const picture = p => p.flag ? 'Flag' : INNER[p.region]?.picture || 'Flag';
+// What the quiz calls a place's main town. English counties have no capital, so there it is the biggest town or city
+const mainTown = p => !p.kind && INNER[p.region]?.main || 'Capital';
 const MASTER = 3; // right answers in a row
 // Wikipedia titles that differ from the place name
-const WIKI = { GE: 'Georgia (country)', IE: 'Republic of Ireland', FM: 'Federated States of Micronesia', 'US-GA': 'Georgia (U.S. state)', 'US-WA': 'Washington (state)', 'US-NY': 'New York (state)', 'US-DC': 'Washington, D.C.', 'ID-YO': 'Special Region of Yogyakarta', 'ID-MA': 'Maluku (province)', 'ID-PA': 'Papua (province)', 'ID-PB': 'West Papua (province)', 'CN-XZ': 'Tibet Autonomous Region' };
+const WIKI = { GE: 'Georgia (country)', IE: 'Republic of Ireland', FM: 'Federated States of Micronesia', 'US-GA': 'Georgia (U.S. state)', 'US-WA': 'Washington (state)', 'US-NY': 'New York (state)', 'US-DC': 'Washington, D.C.', 'ID-YO': 'Special Region of Yogyakarta', 'ID-MA': 'Maluku (province)', 'ID-PA': 'Papua (province)', 'ID-PB': 'West Papua (province)', 'CN-XZ': 'Tibet Autonomous Region', 'GB-WMD': 'West Midlands (county)' };
 const $ = s => document.querySelector(s);
 const view = $('#view');
 const el = (tag, props = {}, ...kids) => {
@@ -50,7 +53,7 @@ const saveBest = () => FX.store.set(BEST, JSON.stringify(best));
 // ---------- state ----------
 let region = 'World', current = null, quiz = null, query = '', globe = true, streak = 0;
 let labels = FX.store.get('every-country-names') !== 'off', flags = FX.store.get('every-country-flags') !== 'off';
-const kinds = { find: true, flag: true, capital: true };
+const kinds = { find: true, flag: true, capital: true, club: true };
 let game = 'ten', filled = false; // filled: the finished Whole map stays coloured behind the score
 
 // ---------- overseas territories and other special places ----------
@@ -137,7 +140,7 @@ function startMap() {
   }
   map.setPadding(pad());
   map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'Borders: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>, <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">BPS via geoBoundaries</a>' }));
+  map.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'Borders: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>, <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">BPS via geoBoundaries</a>, ONS, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   map.on('load', () => { ready = true; paintMastered(); syncMap();
     FX.sky(map, () => globe);
@@ -181,7 +184,7 @@ function outline(features, [west, south, east, north], size = 100) {
   }
   return svg([0, 0, (east - west) * squash * k, (north - south) * k], d);
 }
-const FRAME = { World: [-170, -56, 180, 80], Africa: [-19, -36, 52, 38], Asia: [34, -11, 146, 56], Europe: [-12, 35, 45, 71], 'North America': [-168, 8, -52, 74], 'South America': [-82, -56, -34, 13], Oceania: [112, -48, 180, 2], 'US states': [-125, 24, -66, 50], Indonesia: [95, -11, 141, 6], China: [73, 18, 135, 54] };
+const FRAME = { World: [-170, -56, 180, 80], Africa: [-19, -36, 52, 38], Asia: [34, -11, 146, 56], Europe: [-12, 35, 45, 71], 'North America': [-168, 8, -52, 74], 'South America': [-82, -56, -34, 13], Oceania: [112, -48, 180, 2], 'US states': [-125, 24, -66, 50], Indonesia: [95, -11, 141, 6], China: [73, 18, 135, 54], 'United Kingdom': [-8.3, 49.9, 1.9, 59.5] };
 const tileShapes = {};
 const tileShape = r => (tileShapes[r] = tileShapes[r] || outline(INNER[r] ? window.STATES.features.filter(f => f.properties.region === r) : window.WORLD.features.filter(f => r === 'World' ? f.properties.name !== 'Antarctica' : f.properties.region === r), FRAME[r])).cloneNode(true);
 function placeShape(p) {
@@ -245,9 +248,9 @@ const fly = (center, zoom) => map && map.flyTo({ center, zoom, padding: pad(), d
 function flyPlace(p) {
   const a = p.area || 0;
   if (isLand(p)) return fly(p.at, (mobile() ? -0.9 : 0) + Math.max(2, Math.min(7.5, Math.log2(200 / p.size))));
-  fly(p.at, (mobile() ? -0.9 : 0) + (p.region === 'Indonesia' ? (a > 1e5 ? 5 : a > 3e4 ? 5.6 : a > 4000 ? 6.6 : 7.4) : p.region === 'China' ? (a > 1e6 ? 3.7 : a > 3e5 ? 4.4 : a > 5e4 ? 5.2 : a > 5000 ? 6.3 : a > 1000 ? 7.4 : 8.6) : p.region === 'US states' ? (p.dot ? 6 : p.id === 'US-AK' ? 3 : 4.6) : a > 5e6 ? 2.2 : a > 1e6 ? 3 : a > 2e5 ? 4 : a > 2e4 ? 4.8 : 5.6));
+  fly(p.at, (mobile() ? -0.9 : 0) + (p.region === 'Indonesia' ? (a > 1e5 ? 5 : a > 3e4 ? 5.6 : a > 4000 ? 6.6 : 7.4) : p.region === 'United Kingdom' ? (a > 5e4 ? 5.2 : a > 1e4 ? 6.4 : a > 3000 ? 7 : a > 1000 ? 7.6 : 8.4) : p.region === 'China' ? (a > 1e6 ? 3.7 : a > 3e5 ? 4.4 : a > 5e4 ? 5.2 : a > 5000 ? 6.3 : a > 1000 ? 7.4 : 8.6) : p.region === 'US states' ? (p.dot ? 6 : p.id === 'US-AK' ? 3 : 4.6) : a > 5e6 ? 2.2 : a > 1e6 ? 3 : a > 2e5 ? 4 : a > 2e4 ? 4.8 : 5.6));
 }
-const HOME = { World: [15, 15, 1.7], Africa: [18, 3, 2.6], Asia: [88, 32, 2.4], Europe: [16, 54, 3.2], 'North America': [-92, 38, 2.2], 'South America': [-60, -22, 2.6], Oceania: [165, -18, 2.6], 'US states': [-98, 39, 3.3], Indonesia: [118, -2.5, 3.9], China: [104, 36, 3.2] };
+const HOME = { World: [15, 15, 1.7], Africa: [18, 3, 2.6], Asia: [88, 32, 2.4], Europe: [16, 54, 3.2], 'North America': [-92, 38, 2.2], 'South America': [-60, -22, 2.6], Oceania: [165, -18, 2.6], 'US states': [-98, 39, 3.3], Indonesia: [118, -2.5, 3.9], China: [104, 36, 3.2], 'United Kingdom': [-2.6, 53.7, 5.3] };
 const flyRegion = () => { const [x, y, z] = HOME[region]; fly([x, y], mobile() ? z - (region === 'Indonesia' ? 1.5 : 0.9) : z); };
 function syncMap() {
   $('#btn-labels').hidden = $('#btn-flags').hidden = !!quiz;
@@ -257,8 +260,8 @@ function syncMap() {
   map.setLayoutProperty('states', 'visibility', show(inner));
   map.setLayoutProperty('states-line', 'visibility', show(inner));
   if (inner) for (const l of ['states', 'states-line']) map.setFilter(l, ['==', ['get', 'region'], region]);
-  // The provinces have their own, finer coastline, so the country's plain shape steps aside
-  for (const l of ['world', 'world-line']) map.setFilter(l, region === 'Indonesia' ? ['!=', ['get', 'id'], 'ID'] : null);
+  // These parts have their own, finer coastline, so the country's plain shape steps aside
+  for (const l of ['world', 'world-line']) map.setFilter(l, INNER[region]?.fine ? ['!=', ['get', 'id'], INNER[region].country] : null);
   const base = region === 'World' ? tint : ['case', ['==', ['get', 'region'], region], tint, off];
   const empty = filled || !!(quiz && quiz.all);
   map.setPaintProperty('states', 'fill-color', empty ? blank : paint(tint));
@@ -284,6 +287,7 @@ function syncMap() {
 }
 
 // Flags for the map: small pictures, fetched once for the countries and once more for each country opened up into parts
+const emblem = p => p.pic && INNER[p.region]?.picture === 'Emblem';
 const flagsAsked = {};
 function loadFlags(r) {
   if (flagsAsked[r]) return;
@@ -293,11 +297,11 @@ function loadFlags(r) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      const k = Math.min(64 / img.width, (p.pic ? 62 : 44) / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const k = Math.min(64 / img.width, (emblem(p) ? 62 : 44) / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k);
       const c = document.createElement('canvas'), g = c.getContext('2d');
       c.width = w + edge * 2; c.height = h + edge * 2;
       // A thin edge keeps white flags visible. Nepal, Ohio and emblems are not rectangles, so they go without
-      if (!p.pic && !['NP', 'US-OH'].includes(p.id)) { g.fillStyle = '#0b1445'; g.fillRect(0, 0, c.width, c.height); g.clearRect(edge, edge, w, h); }
+      if (!emblem(p) && !['NP', 'US-OH'].includes(p.id)) { g.fillStyle = '#0b1445'; g.fillRect(0, 0, c.width, c.height); g.clearRect(edge, edge, w, h); }
       g.drawImage(img, edge, edge, w, h);
       map.addImage('flag-' + p.id, g.getImageData(0, 0, c.width, c.height), { pixelRatio: ratio });
     };
@@ -333,18 +337,19 @@ const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 function showExplore() {
   current = null; clearMarks(); theme(region);
   const list = el('ul', { className: 'list' }), count = el('p', { className: 'count' });
+  const clubFound = (p, q) => q && !plain(`${p.name} ${p.capital}`).includes(q) && p.clubs?.filter(c => plain(c[0]).includes(q)).map(c => c[0]).join(', ');
   const fill = () => {
     const q = plain(query.trim());
     // A search looks everywhere, not only in the chosen continent
-    const found = q ? [...PLACES, ...LANDS.filter(l => !l.open && !byId[`${l.of}-${l.id}`])].filter(p => plain(`${p.name} ${p.capital} ${INNER[p.region] && p.official || ''}`).includes(q)) : inRegion(region);
-    count.textContent = !found.length ? 'Nothing matches. Try a country, state, province or capital.' : q ? `${found.length} found`
+    const found = q ? [...PLACES, ...LANDS.filter(l => !l.open && !byId[`${l.of}-${l.id}`])].filter(p => plain(`${p.name} ${p.capital} ${INNER[p.region] && p.official || ''} ${(p.clubs || []).map(c => c[0]).join(' ')}`).includes(q)) : inRegion(region);
+    count.textContent = !found.length ? 'Nothing matches. Try a country, state, province, capital or football club.' : q ? `${found.length} found`
       : region === 'World' ? '195 countries, plus Kosovo and Taiwan' : INNER[region] ? INNER[region].count : `${found.length} countries`;
     list.replaceChildren(...found.map(p => el('li', {}, el('button', { onclick: () => openPlace(p) },
       hasFlag(p) ? el('img', { src: flag(p, 'w80'), alt: '', loading: 'lazy' }) : el('i'),
-      el('span', {}, p.name, el('small', { textContent: isLand(p) ? belongs(p) : p.capital || 'National capital' })),
+      el('span', {}, p.name, el('small', { textContent: isLand(p) ? belongs(p) : clubFound(p, q) || p.capital || 'National capital' })),
       mastered(p) && el('span', { className: 'tag', textContent: 'Mastered' })))));
   };
-  const search = el('input', { type: 'search', value: query, placeholder: 'Search any place or capital', 'aria-label': 'Search', oninput: e => { query = e.target.value; fill(); } });
+  const search = el('input', { type: 'search', value: query, placeholder: 'Search a place, capital or club', 'aria-label': 'Search', oninput: e => { query = e.target.value; fill(); } });
   view.replaceChildren(search, el('button', { className: 'lucky', textContent: "I'm feeling lucky", onclick: feelLucky }), regionGrid(() => { query = ''; showExplore(); }), count, list);
   fill(); view.scrollTop = 0;
 }
@@ -380,6 +385,13 @@ function openLand(l, move) {
   if (move) flyPlace(l);
   loadStory(l, intro, gallery);
 }
+// The professional football clubs of a county, highest league first
+function clubList(p) {
+  if (!p.clubs) return [];
+  return [el('h3', { textContent: `Football clubs, ${window.SEASON}` }), p.clubs.length
+    ? el('ul', { className: 'clubs' }, ...p.clubs.map(([name, league, stadium]) => el('li', {}, el('b', { textContent: name }), el('span', { className: league === 'Premier League' ? 'top' : '', textContent: league }), stadium && el('small', { textContent: stadium }))))
+    : el('p', { className: 'intro', textContent: `No club from ${p.name} plays in England's top four leagues this season.` })];
+}
 function openPlace(p, move = true) {
   if (isLand(p)) return openLand(p, move);
   const us = p.region === 'US states', inner = INNER[p.region];
@@ -388,7 +400,7 @@ function openPlace(p, move = true) {
   current = p; clearMarks(); highlight(p.id, 'picked'); theme(p.region); lift(p, '#ffffff'); FX.play('pick');
   const facts = us
     ? [['Capital', p.capital], ['Nickname', p.nick]]
-    : [['Capital', p.capital === p.name && inner ? '' : p.capital], [inner ? inner.part : 'Where', inner ? p.sub : where(p)], ['Kind', p.kind], ['Short name', p.short && `${p.short} (${p.py})`], ['People', `${fmt(p.pop)} (${p.year})`], ['Area', (p.area < 10 ? p.area : Math.round(p.area).toLocaleString('en')) + ' km²'],
+    : [[mainTown(p), p.capital === p.name && inner ? '' : p.capital], [inner ? inner.part : 'Where', inner ? p.sub?.replace(/^the /, 'The ') : where(p)], ['Kind', p.kind], ['Short name', p.short && `${p.short} (${p.py})`], ['People', `${fmt(p.pop)} (${p.year})`], ['Area', (p.area < 10 ? p.area : Math.round(p.area).toLocaleString('en')) + ' km²'],
       ...inner ? [] : [['Languages', p.langs.slice(0, 5).join(', ') + (p.langs.length > 5 ? ` and ${p.langs.length - 5} more` : '')], ['Money', p.money.join(', ')]]];
   const parts = REGIONS.find(r => INNER[r]?.country === p.id);
   const intro = el('p', { className: 'intro', textContent: 'Loading…' }), gallery = el('div');
@@ -401,6 +413,7 @@ function openPlace(p, move = true) {
     p.note && el('p', { className: 'note', textContent: p.note }),
     facts.some(f => f[1]) && el('dl', {}, ...facts.filter(f => f[1]).map(([k, v]) => el('div', { className: v.length > 20 ? 'wide' : '' }, el('dt', { textContent: k }), el('dd', { textContent: v })))),
     intro,
+    ...clubList(p),
     parts && el('button', { className: 'primary', textContent: INNER[parts].button, style: 'margin-bottom:20px', onclick: () => { region = parts; syncMap(); flyRegion(); showExplore(); } }),
     el('h3', { textContent: `What ${p.name} is known for` }), gallery].filter(Boolean));
   view.scrollTop = 0;
@@ -430,7 +443,7 @@ async function story(p) {
 }
 function shorten(t) {
   // Drop brackets holding pronunciations or other alphabets, then tidy what is left
-  t = t.replace(/\s+/g, ' ').replace(/ ?\((?:[^()]|\([^()]*\))*\)/g, m => /[\u0250-\u02af\u0370-\u1dff\u2e80-\uffff]|romanized|pronounced/.test(m) ? '' : m).replace(/\(\s*[;,]\s*/g, '(').replace(/\(\s*\)/g, '').replace(/ +([,.])/g, '$1').trim();
+  t = t.replace(/\s+/g, ' ').replace(/ ?\((?:[^()]|\([^()]*\))*\)/g, m => /[\u0250-\u02af\u0370-\u1dff\u2e80-\uffff]|romanized|pronounced|^ ?\(\s/.test(m) ? '' : m).replace(/\(\s*[;,]\s*/g, '(').replace(/\(\s*\)/g, '').replace(/ +([,.])/g, '$1').trim();
   if (t.length <= 300) return t;
   const ends = [...t.slice(0, 330).matchAll(/(?<![A-Z]|\b(?:St|Mt|Dr|lit|c|ca|approx))\.(?= [A-Z])/g)].map(m => m.index + 1).filter(i => i > 90);
   return ends.length ? t.slice(0, ends.at(-1)) : t.slice(0, 280).replace(/\s\S*$/, '') + '…';
@@ -454,8 +467,10 @@ async function loadStory(p, intro, gallery) {
 // ---------- quiz ----------
 const DISPUTED = ['IL', 'PS']; // contested capitals are not asked
 // Most emblems of Indonesian provinces have the name written on them, and Chinese provinces have no flags
-const kindsFor = r => Object.keys(kinds).filter(k => k !== 'flag' || !INNER[r]?.picture);
-const KINDS = { find: 'Find it on the map', flag: 'Name the flag', capital: 'Name the capital' };
+const kindsFor = r => Object.keys(kinds).filter(k => k === 'flag' ? !INNER[r]?.picture : k === 'club' ? INNER[r]?.clubs : true);
+// Can this place be asked this way? Not when the answer is contested or gives itself away
+const canAsk = (p, k) => k === 'capital' ? !DISPUTED.includes(p.id) && p.capital !== p.name : k === 'flag' ? !p.loan : k === 'club' ? !!p.clubs?.length : true;
+const KINDS = { find: 'Find it on the map', flag: 'Name the flag', capital: 'Name the capital', club: 'Football clubs' };
 const FULL = 100, TRIES = 3, LATE = [100, 70, 40], CLOSE = [30, 15, 5, 0]; // points by try, then for a near miss
 const finding = on => document.body.classList.toggle('finding', on);
 function showQuizHome() {
@@ -469,7 +484,7 @@ function showQuizHome() {
       el('button', { 'aria-pressed': game === k, onclick: () => { game = k; showQuizHome(); } }, el('b', { textContent: name }), el('small', { textContent: about })))),
     el('h3', { textContent: 'What do you want to practise?' }), regionGrid(showQuizHome, true),
     !all && el('fieldset', { className: 'kinds' }, el('legend', { textContent: 'Kinds of question' }), ...kindsFor(region).map(k =>
-      el('label', {}, el('input', { type: 'checkbox', checked: kinds[k], onchange: e => { kinds[k] = e.target.checked; check(); } }), KINDS[k]))),
+      el('label', {}, el('input', { type: 'checkbox', checked: kinds[k], onchange: e => { kinds[k] = e.target.checked; check(); } }), k === 'capital' && INNER[region]?.main ? 'Name the biggest town' : KINDS[k]))),
     start,
     el('p', { className: 'count', style: 'margin-top:12px', textContent: all ? `The map starts blank. Click each place as it is asked, with as many tries as you need. After a wrong click, an arrow shows which way to go and how far. Found first time turns green, found later turns yellow. First-try finds count towards mastering a place.` : `Every question is worth up to ${FULL} points. On the map you get ${TRIES} tries, with a hint after each miss. Get a place right first time, ${MASTER} times in a row, to master it and turn it green.` }),
     !all && best.streak > 1 && el('p', { className: 'count', textContent: `Longest streak: ${best.streak} in a row` }),
@@ -482,12 +497,12 @@ function startQuiz() {
   filled = false;
   const weight = p => ({ '-1': 6, 1: 3, 2: 2, 3: 0.5 })[progress[p.id]] || 3;
   const pool = inRegion(region).filter(p => !p.extra), on = kindsFor(region).filter(k => kinds[k]);
-  const askable = on.length === 1 && on[0] === 'capital' ? pool.filter(p => !DISPUTED.includes(p.id) && p.capital !== p.name) : pool;
+  const askable = pool.filter(p => on.some(k => canAsk(p, k)));
   const chosen = askable.map(p => [Math.random() ** (1 / weight(p)), p]).sort((a, b) => b[0] - a[0]).slice(0, 10).map(x => x[1]);
   const order = shuffle(chosen.map((_, i) => on[i % on.length]));
   const questions = chosen.map((p, i) => {
     let kind = order[i];
-    if (kind === 'capital' && (DISPUTED.includes(p.id) || p.capital === p.name)) kind = on.find(k => k !== 'capital') || kind;
+    if (!canAsk(p, kind)) kind = shuffle(on).find(k => canAsk(p, k));
     const others = shuffle(pool.filter(x => x !== p && x.region === p.region && x.capital !== p.capital)).slice(0, 3);
     return { p, kind, options: shuffle([p, ...others]) };
   });
@@ -496,8 +511,9 @@ function startQuiz() {
 }
 function ask() {
   const q = quiz.q = quiz.questions[quiz.i], total = quiz.questions.length;
+  if (q.kind === 'club') q.club = q.club || shuffle(q.p.clubs)[0];
   quiz.answered = false; q.tries = []; clearMarks(); finding(q.kind === 'find');
-  const title = { find: `Where is ${q.p.name}?`, flag: `Which ${INNER[region]?.one || 'country'} has this flag?`, capital: `What is the capital of ${q.p.name}?` }[q.kind];
+  const title = { find: `Where is ${q.p.name}?`, flag: `Which ${INNER[region]?.one || 'country'} has this flag?`, capital: mainTown(q.p) === 'Capital' ? `What is the capital of ${q.p.name}?` : `What is the biggest town or city in ${q.p.name}?`, club: q.club && `Where do ${q.club[0]} play?` }[q.kind];
   view.replaceChildren(...[
     el('div', { className: 'hero' },
       el('div', { className: 'quiztop' }, el('span', { textContent: `Question ${quiz.i + 1} of ${total}` }), el('span', { id: 'tally' })),
@@ -505,7 +521,7 @@ function ask() {
       el('h2', { className: 'ask', textContent: title }),
       q.kind === 'flag' && el('img', { className: 'bigflag', src: flag(q.p, 'w640'), alt: 'The flag to identify' })),
     q.kind === 'find' ? el('p', { textContent: `Click it on the map. You have ${TRIES} tries. Drag to turn the map, scroll or pinch to zoom.` })
-      : el('div', { className: 'choices' }, ...q.options.map((o, i) => el('button', { value: o.id, onclick: () => answer(o.id) }, el('i', { 'aria-hidden': 'true', textContent: i + 1 }), q.kind === 'flag' ? o.name : o.capital))),
+      : el('div', { className: 'choices' }, ...q.options.map((o, i) => el('button', { value: o.id, onclick: () => answer(o.id) }, el('i', { 'aria-hidden': 'true', textContent: i + 1 }), q.kind === 'capital' ? o.capital : o.name))),
     el('div', { id: 'after', 'aria-live': 'polite' }),
     el('button', { className: 'reset', textContent: 'Stop this quiz', onclick: showQuizHome })].filter(Boolean));
   view.scrollTop = 0; tally(); flyRegion();
@@ -539,7 +555,7 @@ function guess(f, at) {
   const left = TRIES - q.tries.length;
   $('#after').replaceChildren(el('div', { className: `result heat${heat}` }, el('b', { textContent: heat === 3 && INNER[region] ? 'Very far off' : HEAT[heat] }),
     `You picked ${t.name}. ${p.name} is ${kmText(t.km)} away, to the ${t.way}.`),
-    ...(q.tries.length < 2 ? [] : region === 'World' || INNER[region]?.part ? [el('p', { className: 'hint', textContent: `Hint: it is in ${region === 'World' ? where(p) : p.sub.replace(/^.* Islands$/, 'the $&')}.` })]
+    ...(q.tries.length < 2 ? [] : region === 'World' || (INNER[region]?.part && p.sub) ? [el('p', { className: 'hint', textContent: `Hint: it is in ${region === 'World' ? where(p) : p.sub.replace(/^.* Islands$/, 'the $&')}.` })]
       : [el('div', { className: 'hint' }, 'Hint: this is its flag.', el('img', { src: flag(p), alt: `Flag of ${p.name}` }))]),
     el('p', { className: 'count', textContent: left === 1 ? 'Last try.' : `${left} tries left.` }));
   $('#after').scrollIntoView({ block: 'nearest' });
@@ -562,10 +578,10 @@ function settle(ok, id) {
   if (ok && ready) FX.ripple(map, p.at);
   if (miss) drawPath(miss.at, ok ? p.at : miss.to);
   view.querySelectorAll('.choices button').forEach(b => { b.disabled = true; b.className = b.value === p.id ? 'right' : b.value === id ? 'wrong' : ''; });
-  const said = first ? 'Correct' : ok ? `Found it on try ${q.tries.length + 1}` : miss ? 'Not found this time' : `Not quite. It is ${q.kind === 'flag' ? p.name : p.capital}`;
+  const said = first ? 'Correct' : ok ? `Found it on try ${q.tries.length + 1}` : miss ? 'Not found this time' : `Not quite. It is ${q.kind === 'capital' ? p.capital : p.name}`;
   const next = el('button', { className: 'primary', textContent: last ? 'See my score' : 'Next question', onclick: () => { quiz.i++; last ? finish() : ask(); } });
   $('#after').replaceChildren(el('div', { className: 'result ' + (ok ? 'ok' : 'no') }, el('b', {}, said, points > 0 && el('span', { className: 'plus' }, el('span', { textContent: `+${points}` }))),
-    (!ok && miss ? `Your closest guess, ${miss.name}, was ${kmText(miss.km)} away. ` : '') + `${p.name}: capital ${p.capital}. ${where(p)}.`), next);
+    (!ok && miss ? `Your closest guess, ${miss.name}, was ${kmText(miss.km)} away. ` : '') + `${q.club ? `${q.club[0]}: ${q.club[1]}${q.club[2] ? `, ${q.club[2]}` : ''}. ` : ''}${p.name}: ${mainTown(p).toLowerCase()} ${p.capital}. ${where(p).replace(/^the /, 'The ')}.`), next);
   next.focus({ preventScroll: true }); next.scrollIntoView({ block: 'nearest' });
   // After a miss, show the guess and the answer together when both fit on one side of the globe
   if (!ok && miss && miss.km > 150 && miss.km < 9000) {

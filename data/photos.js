@@ -64,4 +64,10 @@ window.PHOTOS = {
 "Clove":"Clove drying.jpg",
 "Victoria Harbour":"Hong Kong Skyline viewed from Victoria Peak.jpg",
 "Tibetan antelope":"Pantholops hodgsonii 367800821.jpg",
+"Hadrian's Wall":"Milecastle 39 on Hadrian's Wall.jpg",
+"University of Cambridge":"KingsCollegeChapelWest.jpg",
+"University of Oxford":"1 oxford aerial panorama 2016.jpg",
+"Silverstone Circuit":"Alonso at pit-lane 2011 British GP.jpg",
+"Blackpool Pleasure Beach":"Pleasure Beach from The Tower.jpg",
+"Alton Towers Resort":"Nemesis Reborn.jpg",
 };
